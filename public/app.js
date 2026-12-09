@@ -46,7 +46,7 @@
     if (!build) return false;
     if (!state.build) { state.build = build; return false; }
     if (build === state.build) return false;
-    if (document.querySelector('#assign-dlg')?.open) return false;
+    if (document.querySelector('#assign-dlg')?.open || document.querySelector('#ev-dlg')?.open) return false;
     location.reload();
     return true;
   }
@@ -75,6 +75,59 @@
   }
   const tagChip = (name) => `<span class="tag" style="${tagVars(name)}">${esc(name)}</span>`;
   const stBox = (s) => `<span class="st ${s}">${s === 'done' ? ICON.check : s === 'late' ? ICON.alert : ''}</span>`;
+
+  // ---------- Evidencia ----------
+  // Cada tarea completada desde HabitGuard trae una foto. «Done» en Notion sin foto no cuenta.
+  const lastEv = (t) => (t.evidence && t.evidence.length ? t.evidence[t.evidence.length - 1] : null);
+  function proofBadge(t) {
+    const ev = lastEv(t);
+    if (ev) return `<button class="ev-btn" type="button" data-ev="${ev.id}">📸 Ver evidencia</button>`;
+    if (t.unproven) return '<span class="no-proof" title="Se marcó como hecha en Notion sin foto de evidencia, así que no cuenta como completada">Sin evidencia</span>';
+    return '';
+  }
+  function findEvidence(id) {
+    for (const t of state.data.tasks) {
+      const ev = (t.evidence || []).find((e) => e.id === id);
+      if (ev) return { ...ev, title: t.title, tags: t.tags };
+    }
+    const r = (state.data.recentEvidence || []).find((e) => e.id === id);
+    return r ? { ...r, tags: r.tag ? [r.tag] : [] } : null;
+  }
+  const when = (ts) => new Intl.DateTimeFormat('es-HN', {
+    timeZone: state.data.timezone, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
+  }).format(new Date(ts));
+  function openEvidence(id) {
+    const ev = findEvidence(id);
+    if (!ev) return;
+    $('#ev-title').textContent = ev.title;
+    $('#ev-sub').textContent = `Subida el ${when(ev.at)}${ev.tags.length ? ` · ${ev.tags.join(', ')}` : ''}`;
+    $('#ev-img').src = `/evidencia/${ev.id}`;
+    $('#ev-link').href = `/evidencia/${ev.id}`;
+    $('#ev-note').hidden = !ev.note;
+    $('#ev-note').textContent = ev.note ? `“${ev.note}”` : '';
+    $('#ev-dlg').showModal();
+  }
+  function renderProofs() {
+    const list = state.data.recentEvidence || [];
+    const unproven = state.data.tasks.filter((t) => t.unproven).length;
+    $('#proof-row').hidden = !list.length && !unproven;
+    $('#proof-hint').textContent = unproven
+      ? `${plural(unproven, 'tarea marcada', 'tareas marcadas')} en Notion sin evidencia (no cuentan)`
+      : list.length ? 'Cada tarea completada lleva su foto' : '';
+    $('#proofs').innerHTML = list.length
+      ? list.map((e) => `<button class="proof" type="button" data-ev="${e.id}">
+          <img src="/evidencia/${e.id}${e.thumb ? '/mini' : ''}" alt="" loading="lazy">
+          <span class="p-t">${esc(e.title)}</span>
+          <span class="p-w">${esc(when(e.at))}</span>
+        </button>`).join('')
+      : '<p class="empty">Todavía no hay fotos de evidencia.</p>';
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ev]');
+    if (b) openEvidence(b.dataset.ev);
+  });
+  $('#ev-close').addEventListener('click', () => $('#ev-dlg').close());
+  $('#ev-dlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
   // ---------- Carga ----------
   async function load(force = false) {
@@ -117,6 +170,7 @@
     renderFilters(d.tasks);
     renderToday(tasks, today);
     renderLate(tasks, today);
+    renderProofs();
     renderRhythm(tasks, today);
     renderAreas(tasks, today);
     renderCalendar(tasks, today);
@@ -487,7 +541,7 @@
       ${stBox(s)}
       <div class="t">
         <div class="name" title="${esc(t.title)}">${esc(t.title)}</div>
-        <div class="meta">${tagsOf(t).map(tagChip).join('')}${isAssigned(t) ? '<span class="by-boss">📝 De tu jefe</span>' : ''}</div>
+        <div class="meta">${tagsOf(t).map(tagChip).join('')}${isAssigned(t) ? '<span class="by-boss">📝 De tu jefe</span>' : ''}${proofBadge(t)}</div>
       </div>
       <span class="when">${whenText || ''}</span>
     </li>`;
@@ -612,10 +666,12 @@
     const s = status(t, today);
     const icon = s === 'done' ? ICON.check : s === 'late' ? ICON.alert : ICON.dot;
     const cls = s === 'today' ? 'todo' : s;
-    const label = { done: 'Completada', late: 'Atrasada', today: 'Pendiente (hoy)', todo: 'Planificada' }[s];
+    const label = { done: 'Completada', late: 'Atrasada', today: 'Pendiente (hoy)', todo: 'Planificada' }[s]
+      + (lastEv(t) ? ' · con evidencia (clic para ver)' : t.unproven ? ' · marcada en Notion sin evidencia' : '');
     const tag = tagsOf(t)[0];
     const boss = isAssigned(t);
-    return `<div class="ev ${cls}${boss ? ' boss' : ''}" style="${tagVars(tag)}" data-tip-k="${esc(tagsOf(t).join(' · '))} · ${label}${boss ? ' · asignada por tu jefe' : ''}" data-tip="${esc(t.title)}">${icon}<span class="tx">${boss ? '📝 ' : ''}${esc(t.title)}</span></div>`;
+    const ev = lastEv(t);
+    return `<div class="ev ${cls}${boss ? ' boss' : ''}${ev ? ' has-proof' : ''}" style="${tagVars(tag)}"${ev ? ` data-ev="${ev.id}"` : ''} data-tip-k="${esc(tagsOf(t).join(' · '))} · ${label}${boss ? ' · asignada por tu jefe' : ''}" data-tip="${esc(t.title)}">${icon}<span class="tx">${boss ? '📝 ' : ''}${ev ? '📸 ' : ''}${esc(t.title)}</span></div>`;
   }
 
   function renderCalendar(tasks, today) {

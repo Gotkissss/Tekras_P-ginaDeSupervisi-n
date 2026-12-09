@@ -72,6 +72,15 @@
         </div>
       </form>
     </dialog>
+    <dialog class="dlg ev-dlg" id="ev-dlg" aria-labelledby="ev-title">
+      <div class="ev-view">
+        <h2 id="ev-title"></h2>
+        <p class="dlg-sub" id="ev-sub"></p>
+        <a id="ev-link" target="_blank" rel="noopener" title="Abrir en tamaño completo"><img id="ev-img" alt="Foto de evidencia"></a>
+        <p class="ev-note" id="ev-note" hidden></p>
+        <div class="dlg-actions"><button class="btn" type="button" id="ev-close">Cerrar</button></div>
+      </div>
+    </dialog>
     <div class="toast" id="toast" role="status" hidden></div>
 
     <section class="card presence" id="presence" aria-live="polite" hidden>
@@ -106,6 +115,13 @@
       <article class="card">
         <div class="card-head"><h2>Atrasadas</h2><span class="hint" id="late-hint"></span></div>
         <ul class="tasks" id="late-list"></ul>
+      </article>
+    </section>
+
+    <section class="row" id="proof-row" hidden>
+      <article class="card">
+        <div class="card-head"><h2>Evidencias recientes</h2><span class="hint" id="proof-hint"></span></div>
+        <div class="proofs" id="proofs"></div>
       </article>
     </section>
 
