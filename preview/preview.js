@@ -10,7 +10,6 @@
   const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
   const at = today + 'T16:30:00.000Z';
   const shared = { id: 'shared-example', at, note: 'Se adjunta la captura del resumen terminado.', thumb: true };
-  const own = { id: 'personal-example', at: today + 'T17:00:00.000Z', note: 'Captura de una tarea personal de ejemplo.', thumb: true };
   const task = {
     id: 'shared-task', title: 'Preparar el resumen semanal', date: today, endDate: null,
     done: true, tags: ['Operaciones'], lastEdited: at, evidence: [shared],
@@ -52,15 +51,12 @@
     return URL.createObjectURL(new Blob([Uint8Array.from(atob(image), (c) => c.charCodeAt(0))], { type: 'image/png' }));
   }
   photos.set(shared.id, sampleImage('Resumen semanal', '#327455', ['Entregas revisadas', 'Resultados registrados', 'Resumen listo para compartir']));
-  photos.set(own.id, sampleImage('Plan personal', '#8a5789', ['Ideas organizadas', 'Recursos guardados', 'Seguimiento preparado']));
   window.previewImage = (id) => photos.get(id);
 
-  const gallery = [{ ...shared, taskId: task.id, title: task.title, date: today, tag: task.tags[0] }];
-  if (!supervisor) gallery.unshift({ ...own, taskId: 'personal-task', title: 'Organizar mi plan personal', date: today, tag: 'Personal' });
   window.previewTasks = () => Response.json({
     role, today, timezone, owner: 'Ejemplo', source: 'demo', syncedAt: new Date().toISOString(),
     tasks: [task, pending], tagColors: { Operaciones: 'green', Planificacion: 'blue' },
-    recentEvidence: gallery, assigned: [], presence: null, authEnabled: false, canAssign: false,
+    assigned: [], presence: null, authEnabled: false, canAssign: false,
   });
   window.previewPresence = () => Response.json(null);
 })();

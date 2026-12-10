@@ -54,9 +54,8 @@ Las tareas de Notion solo cuentan como completadas si traen **una foto de eviden
 - En HabitGuard, al marcar una tarea de Notion se pide una foto o captura (pegar con Ctrl+V, arrastrar o elegir archivo).
   La app la sube aquí (`POST /api/evidence`, con la clave `EVIDENCE_KEY`) y solo entonces marca *Done* en Notion.
 - Las fotos se guardan en `DATA_DIR/evidence/` (en Railway, el volumen `/data`) y el registro en `state.json`.
-- Ambas vistas muestran **Ver evidencia** en las tareas con foto y la galería *Evidencias recientes*.
-  Tu vista incluye tus fotos de tareas fuera de las áreas compartidas. Tu jefe solo ve y recibe
-  por Telegram las evidencias de las tareas compartidas.
+- Ambas vistas muestran la foto y el comentario al abrir una tarea con evidencia desde el calendario.
+  Tu jefe también recibe por Telegram las evidencias de las tareas compartidas.
   En la página de Notion de la tarea queda una nota con el enlace a la foto (`PUBLIC_URL`, o la dirección del propio pedido).
 - Si una tarea se marca *Done* directo en Notion sin foto, el panel la muestra como **Sin evidencia**, no la cuenta como
   completada y avisa a tu jefe. HabitGuard tampoco la cuenta para desbloquear el juego.

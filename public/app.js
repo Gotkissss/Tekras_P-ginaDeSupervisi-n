@@ -90,8 +90,6 @@
       const ev = (t.evidence || []).find((e) => e.id === id);
       if (ev) return { ...ev, title: t.title, tags: t.tags };
     }
-    const r = (state.data.recentEvidence || []).find((e) => e.id === id);
-    return r ? { ...r, tags: r.tag ? [r.tag] : [] } : null;
   }
   const when = (ts) => new Intl.DateTimeFormat('es-HN', {
     timeZone: state.data.timezone, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
@@ -128,21 +126,6 @@
     const details = [fmt(task.date, { weekday: 'long', day: 'numeric', month: 'long' }), ...task.tags];
     if (ev) details.push(`Subida el ${when(ev.at)}`);
     showEvidenceDetails(task.title, details.join(' · '), ev);
-  }
-  function renderProofs() {
-    const list = state.data.recentEvidence || [];
-    const unproven = state.data.tasks.filter((t) => t.unproven).length;
-    $('#proof-row').hidden = false;
-    $('#proof-hint').textContent = unproven
-      ? `${plural(unproven, 'tarea marcada', 'tareas marcadas')} en Notion sin evidencia (no cuentan)`
-      : list.length ? 'Cada tarea completada lleva su foto' : '';
-    $('#proofs').innerHTML = list.length
-      ? list.map((e) => `<button class="proof" type="button" data-ev="${e.id}">
-          <img src="/evidencia/${e.id}${e.thumb ? '/mini' : ''}" alt="" loading="lazy">
-          <span class="p-t">${esc(e.title)}</span>
-          <span class="p-w">${esc(when(e.at))}</span>
-        </button>`).join('')
-      : '<p class="empty">Todavía no hay fotos de evidencia.</p>';
   }
   document.addEventListener('click', (e) => {
     const task = e.target.closest('[data-cal-task]');
@@ -197,7 +180,6 @@
     renderFilters(d.tasks);
     renderToday(tasks, today);
     renderLate(tasks, today);
-    renderProofs();
     renderRhythm(tasks, today);
     renderAreas(tasks, today);
     renderCalendar(tasks, today);

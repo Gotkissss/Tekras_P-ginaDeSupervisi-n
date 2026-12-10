@@ -22,7 +22,6 @@ let app = input('app.js');
 const replacements = [
   ["await fetch('/api/tasks' + (force ? '?refresh=1' : ''), { cache: 'no-store' })", 'window.previewTasks()'],
   ["await fetch('/api/presence', { cache: 'no-store' })", 'window.previewPresence()'],
-  ['"/evidencia/${e.id}${e.thumb ? \'/mini\' : \'\'}"', '"${window.previewImage(e.id)}"'],
   ['\x60/evidencia/${ev.id}\x60', 'window.previewImage(ev.id)'],
   ['Modo demo: estos son datos de ejemplo. Configura NOTION_TOKEN y NOTION_DATABASE_ID para ver el plan real.',
     'Vista previa con tareas y fotos de ejemplo. Cambia entre las dos vistas arriba.'],
