@@ -584,7 +584,7 @@ const server = http.createServer(async (req, res) => {
         ...c.data,
         tasks: withEvidence(c.data.tasks),
         evidenceSince: store.state.evidenceSince || null,
-        recentEvidence: store.state.evidence.filter((e) => e.visible !== false).slice(-12).reverse()
+        recentEvidence: store.state.evidence.filter((e) => role === 'owner' || e.visible !== false).slice(-12).reverse()
           .map((e) => ({ ...publicEvidence(e), taskId: e.taskId, title: e.title, date: e.date, tag: e.tag })),
       });
     }
