@@ -2,10 +2,10 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadFromNotion, createTask, appendEvidenceNote } from './lib/notion.js';
+import { loadFromNotion, createTask } from './lib/notion.js';
 import { loadDemo } from './lib/demo.js';
 import { createStore } from './lib/store.js';
 import { createTelegram } from './lib/telegram.js';
@@ -57,10 +57,6 @@ const cfg = {
   // TELEGRAM_DISABLED=1 apaga el bot (útil en local mientras Railway lo usa).
   telegramToken: env.TELEGRAM_DISABLED === '1' ? '' : env.TELEGRAM_BOT_TOKEN || '',
   telegramChat: env.TELEGRAM_CHAT_ID || '',
-  // Clave con la que HabitGuard sube la foto de evidencia de cada tarea completada.
-  evidenceKey: env.EVIDENCE_KEY || '',
-  // Dirección pública del panel (para el enlace que se deja en Notion). Vacía = la del propio pedido.
-  publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
 };
 const authEnabled = !!(cfg.accessKey || cfg.ownerKey);
 
@@ -125,7 +121,6 @@ async function getData(force = false) {
       try {
         const raw = cfg.demo ? loadDemo() : await loadFromNotion(cfg);
         cache = { at: Date.now(), data: applyFilters(raw), error: null };
-        ensureEvidenceBaseline(raw.tasks);
       } catch (e) {
         console.error('Error leyendo Notion:', e.message);
         cache = { ...cache, at: Date.now(), error: e.message };
@@ -216,105 +211,6 @@ function addDaysIso(iso, n) {
   return d.toISOString().slice(0, 10);
 }
 
-// --- Evidencia (fotos que HabitGuard sube al completar una tarea) ---
-// Una tarea marcada «Done» en Notion solo cuenta como completada si tiene evidencia.
-// Las que ya estaban hechas cuando empezó a pedirse evidencia quedan exentas.
-const EVIDENCE_DIR = path.join(cfg.dataDir, 'evidence');
-const keyOf = (id) => String(id || '').replace(/-/g, '').toLowerCase();
-const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-function imageType(buf) {
-  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
-  if (buf.length > 8 && buf.subarray(0, 8).equals(PNG_SIG)) return 'png';
-  return null;
-}
-function decodeImage(b64, max) {
-  if (typeof b64 !== 'string' || !b64) return null;
-  const buf = Buffer.from(b64, 'base64');
-  return buf.length && buf.length <= max && imageType(buf) ? buf : null;
-}
-function ensureEvidenceBaseline(tasks) {
-  if (Array.isArray(store.state.evidenceExempt)) return;
-  store.state.evidenceExempt = tasks.filter((t) => t.done).map((t) => keyOf(t.id));
-  store.state.evidenceSince = new Date().toISOString();
-  store.save();
-  console.log(`Evidencia: ${store.state.evidenceExempt.length} tareas ya completadas quedan exentas.`);
-}
-function evidenceByTask() {
-  const m = new Map();
-  for (const e of store.state.evidence) {
-    if (!m.has(e.taskId)) m.set(e.taskId, []);
-    m.get(e.taskId).push(e);
-  }
-  return m;
-}
-const publicEvidence = (e) => ({ id: e.id, at: e.at, note: e.note || '', thumb: !!e.thumb });
-// Agrega la evidencia a cada tarea; «Done» sin evidencia (ni exención) no cuenta como hecha.
-function withEvidence(tasks) {
-  const byTask = evidenceByTask();
-  const exempt = new Set(store.state.evidenceExempt || []);
-  return tasks.map((t) => {
-    const ev = byTask.get(keyOf(t.id)) || [];
-    const out = { ...t, evidence: ev.map(publicEvidence) };
-    if (t.done && !ev.length && !exempt.has(keyOf(t.id))) { out.done = false; out.unproven = true; }
-    return out;
-  });
-}
-function hasProof(t) {
-  const k = keyOf(t.id);
-  return store.state.evidence.some((e) => e.taskId === k) || (store.state.evidenceExempt || []).includes(k);
-}
-function publicBase(req) {
-  if (cfg.publicUrl) return cfg.publicUrl;
-  return `${isHttps(req) ? 'https' : 'http'}://${req.headers['x-forwarded-host'] || req.headers.host}`;
-}
-const evidenceLog = []; // límite: 60 fotos por hora
-const cleanText = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
-
-async function saveEvidence(input, req) {
-  const taskId = keyOf(input.taskId);
-  if (!/^[0-9a-f]{32}$/.test(taskId)) throw Object.assign(new Error('Tarea no válida.'), { status: 400 });
-  const image = decodeImage(input.image, 8 * 1024 * 1024);
-  if (!image) throw Object.assign(new Error('La foto no es una imagen JPEG o PNG válida (máximo 8 MB).'), { status: 400 });
-  const thumb = decodeImage(input.thumb, 1024 * 1024);
-  const now = Date.now();
-  while (evidenceLog.length && now - evidenceLog[0] > 3600000) evidenceLog.shift();
-  if (evidenceLog.length >= 60) throw Object.assign(new Error('Demasiadas fotos en poco tiempo. Intenta más tarde.'), { status: 429 });
-
-  const id = crypto.randomBytes(12).toString('hex');
-  const ext = imageType(image);
-  mkdirSync(EVIDENCE_DIR, { recursive: true });
-  writeFileSync(path.join(EVIDENCE_DIR, `${id}.${ext}`), image);
-  const thumbFile = thumb ? `${id}.mini.${imageType(thumb)}` : null;
-  if (thumbFile) writeFileSync(path.join(EVIDENCE_DIR, thumbFile), thumb);
-  evidenceLog.push(now);
-
-  const c = await getData();
-  const task = c.data?.tasks.find((t) => keyOf(t.id) === taskId);
-  const rec = {
-    id, taskId, at: new Date(now).toISOString(),
-    title: task?.title || cleanText(input.title, 200) || 'Tarea',
-    date: task?.date || (/^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : null),
-    tag: task?.tags?.[0] || cleanText(input.tag, 60) || null,
-    note: cleanText(input.note, 300),
-    file: `${id}.${ext}`, thumb: thumbFile, bytes: image.length,
-    visible: !!task, // fuera de las áreas de trabajo (o fuera del rango) el jefe no la ve
-  };
-  store.state.evidence.push(rec);
-  store.save();
-  console.log('Evidencia recibida', id, 'para', taskId);
-
-  if (rec.visible) {
-    telegram.notifyPhoto('boss', image, ext === 'png' ? 'image/png' : 'image/jpeg',
-      `📸 ${cfg.owner} completó «${rec.title}» y subió esta evidencia.${rec.note ? `\n💬 ${rec.note}` : ''}`);
-  }
-  if (!cfg.demo) {
-    const when = new Intl.DateTimeFormat('es-HN', { timeZone: cfg.timezone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(now));
-    appendEvidenceNote(cfg, taskId, `📸 Evidencia subida desde HabitGuard (${when}).`, `${publicBase(req)}/evidencia/${id}`)
-      .catch((e) => console.error('Notion: no se pudo anotar la evidencia:', e.message));
-  }
-  return { id };
-}
-
 // --- Tareas completadas (aviso al jefe) ---
 // Cada WATCH_MINUTES se relee Notion; las tareas que pasan a «Done» generan un aviso.
 // La primera lectura solo guarda la referencia, para no avisar de todo lo ya completado.
@@ -332,18 +228,9 @@ async function watchCompletions() {
     return;
   }
   const prev = new Set(store.state.doneIds);
-  const all = doneNow.filter((t) => !prev.has(t.id));
-  const changed = all.length || ids.length !== prev.size;
+  const fresh = doneNow.filter((t) => !prev.has(t.id));
+  const changed = fresh.length || ids.length !== prev.size;
   if (changed) { store.state.doneIds = ids; store.save(); }
-  // Las que tienen foto ya avisaron al subirla. Las marcadas en Notion sin evidencia no cuentan.
-  const withPhoto = new Set(store.state.evidence.map((e) => e.taskId));
-  const unproven = all.filter((t) => !hasProof(t));
-  const fresh = all.filter((t) => hasProof(t) && !withPhoto.has(keyOf(t.id)));
-  if (unproven.length) {
-    const names = unproven.slice(0, 8).map((t) => `• «${t.title}»`).join('\n');
-    telegram.notify('boss', `⚠️ ${cfg.owner} marcó como hecha${unproven.length === 1 ? ' una tarea' : `s ${unproven.length} tareas`} en Notion SIN evidencia (no cuenta como completada):\n${names}`);
-    console.log(`Tareas marcadas sin evidencia: ${unproven.length}`);
-  }
   if (!fresh.length) return;
   const line = (t) => `«${t.title}»${t.tags.length ? ` (${t.tags.join(', ')})` : ''}`;
   if (fresh.length === 1) {
@@ -528,39 +415,10 @@ const server = http.createServer(async (req, res) => {
 
     if (PUBLIC_ASSETS.has(p)) return serveFile(res, p.slice(1));
 
-    // HabitGuard sube aquí la foto de evidencia (con su propia clave, sin cookie).
-    if (p === '/api/evidence' && req.method === 'POST') {
-      if (!cfg.evidenceKey) return json(res, 503, { error: 'El panel no tiene configurada la clave de evidencia (EVIDENCE_KEY).' });
-      if (tooMany(ip)) return json(res, 429, { error: 'Demasiados intentos. Espera unos minutos.' });
-      const tok = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      if (!keyMatches(tok, cfg.evidenceKey)) { fail(ip); return json(res, 401, { error: 'Clave de evidencia no válida.' }); }
-      let body;
-      try { body = JSON.parse(await readBody(req, 12 * 1024 * 1024)); } catch { return json(res, 400, { error: 'Datos no válidos.' }); }
-      try {
-        return json(res, 200, await saveEvidence(body || {}, req));
-      } catch (e) {
-        console.error('No se pudo guardar la evidencia:', e.message);
-        return json(res, e.status && e.status < 500 ? e.status : 500, { error: e.status ? e.message : 'No se pudo guardar la evidencia.' });
-      }
-    }
-
     const role = roleOf(req);
     if (!role) {
       if (p.startsWith('/api/')) return json(res, 401, { error: 'auth' });
       return redirect(res, '/login');
-    }
-
-    const evm = p.match(/^\/evidencia\/([a-f0-9]{24})(\/mini)?$/);
-    if (evm && req.method === 'GET') {
-      const rec = store.state.evidence.find((e) => e.id === evm[1]);
-      if (!rec || (role === 'boss' && rec.visible === false)) return send(res, 404, 'No encontrada');
-      const file = evm[2] && rec.thumb ? rec.thumb : rec.file;
-      try {
-        const buf = await readFile(path.join(EVIDENCE_DIR, file));
-        return send(res, 200, buf, file.endsWith('.png') ? 'image/png' : 'image/jpeg', { 'Cache-Control': 'private, max-age=604800, immutable' });
-      } catch {
-        return send(res, 404, 'No encontrada');
-      }
     }
 
     if (p === '/api/tasks') {
@@ -582,10 +440,6 @@ const server = http.createServer(async (req, res) => {
         canAssign: role === 'boss' && !cfg.demo,
         build: BUILD,
         ...c.data,
-        tasks: withEvidence(c.data.tasks),
-        evidenceSince: store.state.evidenceSince || null,
-        recentEvidence: store.state.evidence.filter((e) => e.visible !== false).slice(-12).reverse()
-          .map((e) => ({ ...publicEvidence(e), taskId: e.taskId, title: e.title, date: e.date, tag: e.tag })),
       });
     }
 

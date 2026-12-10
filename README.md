@@ -47,22 +47,6 @@ La tarea se crea directamente en la base de Notion, aparece en el panel con la e
 y te llega un aviso por Telegram. Requiere que la integración de Notion tenga la capacidad
 **Insert content** (notion.so/profile/integrations → tu integración → Capabilities).
 
-## Evidencia de tareas (HabitGuard)
-
-Las tareas de Notion solo cuentan como completadas si traen **una foto de evidencia**:
-
-- En HabitGuard, al marcar una tarea de Notion se pide una foto o captura (pegar con Ctrl+V, arrastrar o elegir archivo).
-  La app la sube aquí (`POST /api/evidence`, con la clave `EVIDENCE_KEY`) y solo entonces marca *Done* en Notion.
-- Las fotos se guardan en `DATA_DIR/evidence/` (en Railway, el volumen `/data`) y el registro en `state.json`.
-- Tu jefe ve **📸 Ver evidencia** en cada tarea, una sección *Evidencias recientes* y recibe la foto por Telegram.
-  En la página de Notion de la tarea queda una nota con el enlace a la foto (`PUBLIC_URL`, o la dirección del propio pedido).
-- Si una tarea se marca *Done* directo en Notion sin foto, el panel la muestra como **Sin evidencia**, no la cuenta como
-  completada y avisa a tu jefe. HabitGuard tampoco la cuenta para desbloquear el juego.
-- Lo que ya estaba completado la primera vez que arrancó esta versión queda exento (no se pide foto hacia atrás).
-
-Configuración: define `EVIDENCE_KEY` (una clave larga al azar) en Railway y escribe la dirección del panel y esa
-clave en HabitGuard → Ajustes → *Panel de supervisión*.
-
 ## Avisos por Telegram
 
 1. En Telegram abre **@BotFather** → `/newbot` → ponle nombre (ej. *Tekras Avance*) y un usuario que termine en `bot`.
