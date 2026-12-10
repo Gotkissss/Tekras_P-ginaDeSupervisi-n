@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0a0b0e">
   <title>Panel de avance · tekras</title>
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="app.css?v=4e134498d6">
 </head>
 <body>
   <header class="nav">
@@ -76,8 +76,12 @@
       <div class="ev-view">
         <h2 id="ev-title"></h2>
         <p class="dlg-sub" id="ev-sub"></p>
+        <p class="ev-note" id="ev-empty" hidden>Esta tarea aún no tiene foto ni comentario de evidencia.</p>
+        <section class="ev-comment" id="ev-comment" aria-labelledby="ev-comment-title" hidden>
+          <h3 id="ev-comment-title">Comentario</h3>
+          <p class="ev-note" id="ev-note"></p>
+        </section>
         <a id="ev-link" target="_blank" rel="noopener" title="Abrir en tamaño completo"><img id="ev-img" alt="Foto de evidencia"></a>
-        <p class="ev-note" id="ev-note" hidden></p>
         <div class="dlg-actions"><button class="btn" type="button" id="ev-close">Cerrar</button></div>
       </div>
     </dialog>
@@ -171,6 +175,6 @@
   </main>
 
   <div class="tip" id="tip" role="tooltip"></div>
-  <script src="preview.js"></script><script src="app.js"></script>
+  <script src="preview.js?v=4e134498d6"></script><script src="app.js?v=4e134498d6"></script>
 </body>
 </html>

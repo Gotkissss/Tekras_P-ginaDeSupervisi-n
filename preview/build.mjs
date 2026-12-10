@@ -1,4 +1,5 @@
-﻿import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+﻿import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const input = (name) => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8');
 const output = (name) => new URL('../docs/' + name, import.meta.url);
@@ -10,6 +11,11 @@ html = html.replace('<a class="brand" href="">', '<a class="brand" href="./">');
 html = html.replace('<span class="role-pill" id="role-pill" hidden>Tu vista</span>',
   '<nav aria-label="Vista de la demo"><a class="btn small" href="?vista=propia" id="demo-owner">Tu vista</a> <a class="btn small" href="?vista=supervisor" id="demo-boss">Supervisor</a></nav><span class="role-pill" id="role-pill" hidden>Tu vista</span>');
 html = html.replace('<script src="app.js"></script>', '<script src="preview.js"></script><script src="app.js"></script>');
+const version = createHash('sha256')
+  .update(input('app.js')).update(input('app.css')).update(readFileSync(new URL('preview.js', import.meta.url)))
+  .digest('hex').slice(0, 10);
+html = html.replace(/(href|src)="(app\.css|app\.js|preview\.js)"/g,
+  (_, attr, file) => attr + '="' + file + '?v=' + version + '"');
 write('index.html', html);
 
 let app = input('app.js');

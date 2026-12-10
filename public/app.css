@@ -275,7 +275,6 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .ev-btn:hover { background: rgba(127,208,162,.2); }
 .ev-btn:focus-visible, .proof:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
 .no-proof { font-size: 12px; font-weight: 700; color: var(--warn); background: rgba(232,192,122,.1); border: 1px solid rgba(232,192,122,.4); padding: 1px 8px; border-radius: 99px; white-space: nowrap; cursor: help; }
-.ev.has-proof { cursor: pointer; }
 .proofs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .proof { font: inherit; color: inherit; text-align: left; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); overflow: hidden; cursor: pointer; display: flex; flex-direction: column; transition: border-color .15s, transform .15s; }
 .proof:hover { border-color: rgba(127,208,162,.5); transform: translateY(-1px); }
@@ -284,9 +283,11 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .proof .p-w { padding: 2px 11px 10px; font-size: 12px; color: var(--muted); }
 .ev-dlg { width: min(860px, calc(100vw - 32px)); }
 .ev-view { padding: 24px 24px 20px; display: flex; flex-direction: column; gap: 14px; }
-.ev-view a { display: block; border-radius: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); }
+.ev-view a:not([hidden]) { display: block; border-radius: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); }
 .ev-view img { display: block; width: 100%; max-height: 68vh; object-fit: contain; }
-.ev-note { margin: 0; color: var(--text-2); font-size: 15px; }
+.ev-comment { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.ev-comment h3 { margin: 0 0 4px; font-size: 13px; }
+.ev-note { margin: 0; color: var(--text-2); font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .task .when { font-size: 13.5px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .task.late .when { color: var(--bad-text); font-weight: 600; }
 .empty { color: var(--muted); font-size: 15px; padding: 18px 0 6px; list-style: none; }
@@ -349,6 +350,7 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .cal-day.is-today { background: #2a2229; box-shadow: inset 0 0 0 2px rgba(232, 163, 170, .6); }
 .cal-day.is-today .num span { background: var(--accent); color: #2a1015; border-radius: 99px; padding: 0 8px; }
 .ev {
+  font-family: inherit; text-align: left; cursor: pointer;
   display: flex; align-items: flex-start; gap: 6px;
   padding: 5px 7px; border-radius: 7px; min-width: 0;
   background: var(--surface-2); border: 1px solid var(--line);
@@ -363,7 +365,11 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .ev.late { background: rgba(201, 80, 94, .16); border-color: rgba(201, 80, 94, .45); border-left-color: var(--tag); }
 .ev.late svg { color: var(--bad-text); }
 .ev.todo svg { color: var(--muted); }
-.ev.more { color: var(--text-2); border-left-color: transparent; background: transparent; font-weight: 600; }
+.ev:hover, .agenda-task:hover { filter: brightness(1.22); }
+.ev:focus-visible, .agenda-task:focus-visible, .cal-overflow summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cal-overflow summary { color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.cal-overflow div { display: grid; gap: 5px; margin-top: 5px; }
+.agenda-task { display: block; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 
 .agenda { display: none; }
 .agenda-day { padding: 14px 0 6px; border-top: 1px solid var(--line); }

@@ -96,16 +96,38 @@
   const when = (ts) => new Intl.DateTimeFormat('es-HN', {
     timeZone: state.data.timezone, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
   }).format(new Date(ts));
+  function showEvidenceDetails(title, subtitle, ev) {
+    $('#ev-title').textContent = title;
+    $('#ev-sub').textContent = subtitle;
+    $('#ev-link').hidden = !ev;
+    $('#ev-comment').hidden = !ev;
+    $('#ev-empty').hidden = !!ev;
+    if (ev) {
+      const url = window.previewImage(ev.id);
+      $('#ev-img').src = url;
+      $('#ev-link').href = url;
+      $('#ev-note').textContent = ev.note || 'Sin comentario.';
+    } else {
+      $('#ev-img').removeAttribute('src');
+      $('#ev-link').removeAttribute('href');
+      $('#ev-note').textContent = '';
+    }
+    $('#tip').classList.remove('show');
+    $('#ev-dlg').showModal();
+  }
   function openEvidence(id) {
     const ev = findEvidence(id);
     if (!ev) return;
-    $('#ev-title').textContent = ev.title;
-    $('#ev-sub').textContent = `Subida el ${when(ev.at)}${ev.tags.length ? ` · ${ev.tags.join(', ')}` : ''}`;
-    $('#ev-img').src = window.previewImage(ev.id);
-    $('#ev-link').href = window.previewImage(ev.id);
-    $('#ev-note').hidden = !ev.note;
-    $('#ev-note').textContent = ev.note ? `“${ev.note}”` : '';
-    $('#ev-dlg').showModal();
+    const subtitle = [`Subida el ${when(ev.at)}`, ...ev.tags].join(' · ');
+    showEvidenceDetails(ev.title, subtitle, ev);
+  }
+  function openCalendarTask(id) {
+    const task = state.data.tasks.find((t) => t.id === id);
+    if (!task) return;
+    const ev = lastEv(task);
+    const details = [fmt(task.date, { weekday: 'long', day: 'numeric', month: 'long' }), ...task.tags];
+    if (ev) details.push(`Subida el ${when(ev.at)}`);
+    showEvidenceDetails(task.title, details.join(' · '), ev);
   }
   function renderProofs() {
     const list = state.data.recentEvidence || [];
@@ -123,6 +145,11 @@
       : '<p class="empty">Todavía no hay fotos de evidencia.</p>';
   }
   document.addEventListener('click', (e) => {
+    const task = e.target.closest('[data-cal-task]');
+    if (task) {
+      openCalendarTask(task.dataset.calTask);
+      return;
+    }
     const b = e.target.closest('[data-ev]');
     if (b) openEvidence(b.dataset.ev);
   });
@@ -535,12 +562,13 @@
         <i class="sw"></i>${esc(g)} <span class="n">${n}</span></button>`).join('')}`;
   }
 
-  function taskRow(t, today, whenText) {
+  function taskRow(t, today, whenText, calendar = false) {
     const s = status(t, today);
     return `<li class="task ${s}">
       ${stBox(s)}
       <div class="t">
-        <div class="name" title="${esc(t.title)}">${esc(t.title)}</div>
+        ${calendar ? `<button class="name agenda-task" type="button" data-cal-task="${esc(t.id)}" aria-haspopup="dialog">${esc(t.title)}</button>`
+          : `<div class="name" title="${esc(t.title)}">${esc(t.title)}</div>`}
         <div class="meta">${tagsOf(t).map(tagChip).join('')}${isAssigned(t) ? '<span class="by-boss">📝 De tu jefe</span>' : ''}${proofBadge(t)}</div>
       </div>
       <span class="when">${whenText || ''}</span>
@@ -671,7 +699,7 @@
     const tag = tagsOf(t)[0];
     const boss = isAssigned(t);
     const ev = lastEv(t);
-    return `<div class="ev ${cls}${boss ? ' boss' : ''}${ev ? ' has-proof' : ''}" style="${tagVars(tag)}"${ev ? ` data-ev="${ev.id}"` : ''} data-tip-k="${esc(tagsOf(t).join(' · '))} · ${label}${boss ? ' · asignada por tu jefe' : ''}" data-tip="${esc(t.title)}">${icon}<span class="tx">${boss ? '📝 ' : ''}${ev ? '📸 ' : ''}${esc(t.title)}</span></div>`;
+    return `<button type="button" class="ev ${cls}${boss ? ' boss' : ''}" style="${tagVars(tag)}" data-cal-task="${esc(t.id)}" aria-haspopup="dialog" data-tip-k="${esc(tagsOf(t).join(' · '))} · ${label}${boss ? ' · asignada por tu jefe' : ''}" data-tip="${esc(t.title)}">${icon}<span class="tx">${boss ? '📝 ' : ''}${ev ? '📸 ' : ''}${esc(t.title)}</span></button>`;
   }
 
   function renderCalendar(tasks, today) {
@@ -698,7 +726,8 @@
       const MAX = 4;
       html += `<div class="${cls}"><div class="num"><span>${Number(day.slice(8))}</span></div>
         ${list.slice(0, MAX).map((t) => evChip(t, today)).join('')}
-        ${list.length > MAX ? `<div class="ev more" data-tip-k="${esc(fmt(day, { weekday: 'long', day: 'numeric' }))}" data-tip="${esc(list.slice(MAX).map((t) => t.title).join(' · '))}">+${list.length - MAX} más</div>` : ''}
+        ${list.length > MAX ? `<details class="cal-overflow"><summary>+${list.length - MAX} más</summary>
+          <div>${list.slice(MAX).map((t) => evChip(t, today)).join('')}</div></details>` : ''}
       </div>`;
     }
     $('#cal-grid').innerHTML = html;
@@ -709,7 +738,7 @@
       const list = byDay.get(day);
       if (!list) continue;
       ag += `<div class="agenda-day ${day === today ? 'is-today' : ''}"><h3>${fmt(day, { weekday: 'long', day: 'numeric' })}${day === today ? ' · hoy' : ''}</h3>
-        <ul class="tasks">${list.map((t) => taskRow(t, today, '')).join('')}</ul></div>`;
+        <ul class="tasks">${list.map((t) => taskRow(t, today, '', true)).join('')}</ul></div>`;
     }
     $('#agenda').innerHTML = ag || '<p class="empty">Sin tareas este mes.</p>';
   }
