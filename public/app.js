@@ -110,7 +110,7 @@
   function renderProofs() {
     const list = state.data.recentEvidence || [];
     const unproven = state.data.tasks.filter((t) => t.unproven).length;
-    $('#proof-row').hidden = false;
+    $('#proof-row').hidden = !list.length && !unproven;
     $('#proof-hint').textContent = unproven
       ? `${plural(unproven, 'tarea marcada', 'tareas marcadas')} en Notion sin evidencia (no cuentan)`
       : list.length ? 'Cada tarea completada lleva su foto' : '';
